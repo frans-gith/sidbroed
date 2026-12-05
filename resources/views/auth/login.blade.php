@@ -22,6 +22,7 @@
             --muted: #778493;
             --line: #e4e8ed;
             --paper: #fbfcfd;
+            --gold: #d9bc7d;
         }
 
         * {
@@ -37,15 +38,202 @@
             min-height: 100vh;
         }
 
+        /* =================================
+           SPLASH SCREEN SIDBROED
+        ================================= */
+
+        .splash-screen {
+            position: fixed;
+            inset: 0;
+            z-index: 99999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+            background:
+                radial-gradient(ellipse at 50% 40%,
+                    rgba(40, 80, 119, .65) 0%,
+                    transparent 48%),
+                linear-gradient(145deg, #091827, #10243c 55%, #081522);
+            opacity: 1;
+            visibility: visible;
+            transition: opacity .8s ease, visibility .8s ease;
+        }
+
+        .splash-screen.hide {
+            opacity: 0;
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .splash-glow {
+            position: absolute;
+            width: 440px;
+            height: 440px;
+            border-radius: 50%;
+            background: rgba(217, 188, 125, .07);
+            filter: blur(75px);
+            animation: glowPulse 3s ease-in-out infinite alternate;
+        }
+
+        .splash-content {
+            position: relative;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            flex-direction: column;
+            text-align: center;
+            padding: 25px;
+        }
+
+        .splash-logo {
+            width: 115px;
+            height: 115px;
+            object-fit: contain;
+            opacity: 0;
+            transform: scale(.65) translateY(20px);
+            animation: logoReveal 1s cubic-bezier(.2,.8,.2,1) .2s forwards;
+            filter: drop-shadow(0 0 22px rgba(217,188,125,.25));
+        }
+
+        .splash-divider {
+            width: 0;
+            height: 2px;
+            margin-top: 27px;
+            background: linear-gradient(90deg, transparent, var(--gold), transparent);
+            animation: dividerReveal .8s ease 1s forwards;
+        }
+
+        .splash-title {
+            margin-top: 24px;
+            color: #fff;
+            font-family: 'Manrope', sans-serif;
+            font-size: clamp(36px, 7vw, 54px);
+            font-weight: 800;
+            letter-spacing: 7px;
+            opacity: 0;
+            transform: translateY(15px);
+            animation: textReveal .8s ease 1.1s forwards;
+        }
+
+        .splash-subtitle {
+            margin-top: 10px;
+            color: rgba(255,255,255,.72);
+            font-size: 11px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            opacity: 0;
+            animation: textReveal .8s ease 1.5s forwards;
+        }
+
+        .splash-school {
+            margin-top: 9px;
+            color: var(--gold);
+            font-size: 12px;
+            font-weight: 600;
+            letter-spacing: 1.3px;
+            opacity: 0;
+            animation: textReveal .8s ease 1.8s forwards;
+        }
+
+        .splash-loading {
+            width: 190px;
+            height: 3px;
+            margin-top: 42px;
+            overflow: hidden;
+            border-radius: 10px;
+            background: rgba(255,255,255,.14);
+            opacity: 0;
+            animation: textReveal .5s ease 1.9s forwards;
+        }
+
+        .splash-loading span {
+            display: block;
+            width: 0;
+            height: 100%;
+            border-radius: 10px;
+            background: linear-gradient(90deg, #b99856, #f1dba7, #b99856);
+            animation: loadingProgress 1.6s ease 2s forwards;
+        }
+
+        .splash-caption {
+            margin-top: 15px;
+            color: rgba(255,255,255,.43);
+            font-size: 9px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            opacity: 0;
+            animation: textReveal .5s ease 2s forwards;
+        }
+
+        .splash-corner {
+            position: absolute;
+            width: 75px;
+            height: 75px;
+            border-color: rgba(217,188,125,.3);
+            border-style: solid;
+        }
+
+        .splash-corner.top-left {
+            top: 35px;
+            left: 35px;
+            border-width: 1px 0 0 1px;
+        }
+
+        .splash-corner.top-right {
+            top: 35px;
+            right: 35px;
+            border-width: 1px 1px 0 0;
+        }
+
+        .splash-corner.bottom-left {
+            bottom: 35px;
+            left: 35px;
+            border-width: 0 0 1px 1px;
+        }
+
+        .splash-corner.bottom-right {
+            bottom: 35px;
+            right: 35px;
+            border-width: 0 1px 1px 0;
+        }
+
+        @keyframes logoReveal {
+            to {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        @keyframes dividerReveal {
+            to { width: 120px; }
+        }
+
+        @keyframes textReveal {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes loadingProgress {
+            to { width: 100%; }
+        }
+
+        @keyframes glowPulse {
+            from { transform: scale(.8); opacity: .5; }
+            to { transform: scale(1.2); opacity: 1; }
+        }
+
+        /* =================================
+           HALAMAN LOGIN
+        ================================= */
+
         .site {
             min-height: 100vh;
             display: grid;
             grid-template-columns: minmax(0, 1.12fr) minmax(420px, .88fr);
         }
-
-        /* =================================
-           PANEL KIRI - IDENTITAS SEKOLAH
-        ================================= */
 
         .visual {
             min-height: 100vh;
@@ -61,16 +249,14 @@
         }
 
         .visual-background {
-    position: absolute;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-    object-position: center center;
-    z-index: -2;
-    filter: none;
-    transform: none;
-}
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center center;
+            z-index: -2;
+        }
 
         .visual::before {
             content: "";
@@ -122,7 +308,6 @@
             font-size: 11px;
             color: rgba(255,255,255,.83);
             margin-top: 3px;
-            letter-spacing: .2px;
         }
 
         .hero {
@@ -160,9 +345,7 @@
             max-width: 600px;
         }
 
-        .hero h1 span {
-            color: #b8d2ef;
-        }
+        .hero h1 span { color: #b8d2ef; }
 
         .hero-description {
             max-width: 420px;
@@ -217,10 +400,6 @@
             letter-spacing: .2px;
         }
 
-        /* =================================
-           PANEL KANAN - FORM LOGIN
-        ================================= */
-
         .login-side {
             min-height: 100vh;
             display: flex;
@@ -272,9 +451,7 @@
             margin-top: 3px;
         }
 
-        .login-heading {
-            margin-bottom: 35px;
-        }
+        .login-heading { margin-bottom: 35px; }
 
         .login-heading .number {
             font-size: 10px;
@@ -301,8 +478,6 @@
             margin-top: 12px;
         }
 
-        /* ALERT */
-
         .alert {
             border-radius: 7px;
             padding: 12px 14px;
@@ -323,11 +498,7 @@
             border: 1px solid #d0e9d8;
         }
 
-        /* INPUT */
-
-        .field {
-            margin-bottom: 21px;
-        }
+        .field { margin-bottom: 21px; }
 
         .field label {
             display: block;
@@ -351,22 +522,16 @@
             transition: border-color .2s, box-shadow .2s;
         }
 
-        .input::placeholder {
-            color: #a4afba;
-        }
+        .input::placeholder { color: #a4afba; }
 
         .input:focus {
             border-color: var(--blue);
             box-shadow: 0 0 0 3px rgba(40,94,156,.09);
         }
 
-        .password-wrap {
-            position: relative;
-        }
+        .password-wrap { position: relative; }
 
-        .password-wrap .input {
-            padding-right: 100px;
-        }
+        .password-wrap .input { padding-right: 100px; }
 
         .password-toggle {
             position: absolute;
@@ -381,8 +546,6 @@
             font-weight: 700;
             cursor: pointer;
         }
-
-        /* REMEMBER */
 
         .form-options {
             display: flex;
@@ -406,8 +569,6 @@
             height: 14px;
         }
 
-        /* BUTTON */
-
         .submit {
             width: 100%;
             height: 53px;
@@ -427,8 +588,6 @@
             background: var(--blue);
             box-shadow: 0 8px 20px rgba(16,36,60,.13);
         }
-
-        /* ACCESS INFORMATION */
 
         .access-note {
             margin-top: 26px;
@@ -450,8 +609,6 @@
             line-height: 1.8;
         }
 
-        /* FOOTER */
-
         .login-footer {
             margin-top: 42px;
             padding-top: 17px;
@@ -463,33 +620,15 @@
             font-size: 9px;
         }
 
-        /* =================================
-           RESPONSIVE
-        ================================= */
-
         @media(max-width: 900px) {
-            .site {
-                grid-template-columns: 1fr;
-            }
-
+            .site { grid-template-columns: 1fr; }
             .visual {
                 min-height: 390px;
                 padding: 30px 7%;
             }
-
-            .hero {
-                margin-top: 85px;
-            }
-
-            .hero h1 {
-                font-size: 43px;
-            }
-
-            .academic-strip,
-            .visual-bottom {
-                display: none;
-            }
-
+            .hero { margin-top: 85px; }
+            .hero h1 { font-size: 43px; }
+            .academic-strip, .visual-bottom { display: none; }
             .login-side {
                 min-height: auto;
                 padding: 55px 25px;
@@ -501,44 +640,55 @@
                 min-height: 280px;
                 padding: 24px;
             }
-
             .identity img {
                 width: 48px;
                 height: 48px;
             }
-
-            .identity-copy strong {
-                font-size: 16px;
-            }
-
-            .hero {
-                margin-top: 55px;
-            }
-
+            .identity-copy strong { font-size: 16px; }
+            .hero { margin-top: 55px; }
             .hero h1 {
                 font-size: 34px;
                 letter-spacing: -1.5px;
             }
-
             .hero-description {
                 font-size: 12px;
                 margin-top: 14px;
             }
+            .login-side { padding: 40px 23px; }
+            .institution { margin-bottom: 35px; }
+            .login-heading h2 { font-size: 28px; }
+            .login-footer { flex-direction: column; }
 
-            .login-side {
-                padding: 40px 23px;
+            .splash-logo {
+                width: 95px;
+                height: 95px;
             }
 
-            .institution {
-                margin-bottom: 35px;
+            .splash-corner {
+                width: 35px;
+                height: 35px;
             }
 
-            .login-heading h2 {
-                font-size: 28px;
-            }
+            .splash-corner.top-left,
+            .splash-corner.top-right { top: 20px; }
 
-            .login-footer {
-                flex-direction: column;
+            .splash-corner.bottom-left,
+            .splash-corner.bottom-right { bottom: 20px; }
+
+            .splash-corner.top-left,
+            .splash-corner.bottom-left { left: 20px; }
+
+            .splash-corner.top-right,
+            .splash-corner.bottom-right { right: 20px; }
+
+            .splash-subtitle { font-size: 9px; }
+        }
+
+        @media(prefers-reduced-motion: reduce) {
+            .splash-screen *,
+            .splash-screen {
+                animation-duration: .01ms !important;
+                transition-duration: .01ms !important;
             }
         }
     </style>
@@ -546,14 +696,57 @@
 
 <body>
 
+<!-- =================================
+     SPLASH SCREEN
+================================= -->
+
+<div class="splash-screen" id="splashScreen">
+    <div class="splash-glow"></div>
+
+    <div class="splash-corner top-left"></div>
+    <div class="splash-corner top-right"></div>
+    <div class="splash-corner bottom-left"></div>
+    <div class="splash-corner bottom-right"></div>
+
+    <div class="splash-content">
+
+        <img
+            src="{{ asset('images/bruder.png') }}"
+            alt="Logo SMA Bruderan"
+            class="splash-logo"
+        >
+
+        <div class="splash-divider"></div>
+
+        <h1 class="splash-title">SIDBROED</h1>
+
+        <p class="splash-subtitle">
+            Sistem Informasi Akademik
+        </p>
+
+        <p class="splash-school">
+            SMA Bruderan Purwokerto
+        </p>
+
+        <div class="splash-loading">
+            <span></span>
+        </div>
+
+        <p class="splash-caption">
+            Mempersiapkan portal akademik
+        </p>
+
+    </div>
+</div>
+
 <div class="site">
 
-    <!-- PANEL KIRI: FOTO DAN IDENTITAS SEKOLAH -->
+    <!-- PANEL KIRI -->
 
     <section class="visual">
 
         <img
-            src="{{ asset('images/brud.jpg') }}"
+            src="{{ asset('images/bc.jpg') }}"
             alt=""
             class="visual-background"
         >
@@ -577,7 +770,6 @@
                 Portal Akademik Sekolah
             </div>
 
-          
             <div class="academic-strip">
 
                 <div class="academic-item">
@@ -606,8 +798,7 @@
 
     </section>
 
-
-    <!-- PANEL KANAN: LOGIN -->
+    <!-- PANEL KANAN -->
 
     <main class="login-side">
 
@@ -620,8 +811,6 @@
                     alt="Logo Sekolah"
                 >
 
-
-                
                 <div class="institution-text">
                     <small>Portal Resmi Sekolah</small>
                     <strong>SMA Bruderan Purwokerto</strong>
@@ -630,12 +819,9 @@
 
             </div>
 
-
             <div class="login-heading">
 
-                <div class="number">
-                    Akses Sistem · 01
-                </div>
+                
 
                 <h2>
                     Selamat datang<br>
@@ -648,7 +834,6 @@
                 </p>
 
             </div>
-
 
             <!-- NOTIFIKASI -->
 
@@ -664,7 +849,6 @@
                 </div>
             @endif
 
-
             <!-- FORM LOGIN -->
 
             <form action="{{ route('login.process') }}" method="POST">
@@ -673,9 +857,7 @@
 
                 <div class="field">
 
-                    <label for="username">
-                        USERNAME
-                    </label>
+                    <label for="username">USERNAME</label>
 
                     <input
                         class="input"
@@ -691,12 +873,9 @@
 
                 </div>
 
-
                 <div class="field">
 
-                    <label for="password">
-                        PASSWORD
-                    </label>
+                    <label for="password">PASSWORD</label>
 
                     <div class="password-wrap">
 
@@ -722,7 +901,6 @@
 
                 </div>
 
-
                 <div class="form-options">
 
                     <label class="remember">
@@ -736,13 +914,11 @@
 
                 </div>
 
-
                 <button class="submit" type="submit">
                     MASUK KE PORTAL AKADEMIK
                 </button>
 
             </form>
-
 
             <!-- INFORMASI ROLE -->
 
@@ -756,7 +932,6 @@
                 </p>
 
             </div>
-
 
             <!-- FOOTER -->
 
@@ -778,22 +953,50 @@
 
 </div>
 
-
-<!-- JAVASCRIPT -->
+<!-- =================================
+     JAVASCRIPT
+================================= -->
 
 <script>
-    const toggle = document.getElementById('togglePassword');
-    const password = document.getElementById('password');
+    document.addEventListener('DOMContentLoaded', function () {
 
-    toggle.addEventListener('click', function () {
+        const splash = document.getElementById('splashScreen');
+        const splashKey = 'sidbroed_splash_shown';
 
-        const visible = password.type === 'password';
+        // Splash hanya muncul sekali dalam satu sesi tab.
+        if (sessionStorage.getItem(splashKey)) {
+            splash.remove();
+        } else {
+            sessionStorage.setItem(splashKey, '1');
 
-        password.type = visible ? 'text' : 'password';
+            // Durasi animasi sekitar 3,8 detik.
+            setTimeout(function () {
+                splash.classList.add('hide');
 
-        this.textContent = visible
-            ? 'Sembunyikan'
-            : 'Tampilkan';
+                setTimeout(function () {
+                    splash.remove();
+                }, 850);
+
+            }, 3800);
+        }
+
+        // Toggle password
+        const toggle = document.getElementById('togglePassword');
+        const password = document.getElementById('password');
+
+        if (toggle && password) {
+            toggle.addEventListener('click', function () {
+
+                const visible = password.type === 'password';
+
+                password.type = visible ? 'text' : 'password';
+
+                this.textContent = visible
+                    ? 'Sembunyikan'
+                    : 'Tampilkan';
+
+            });
+        }
 
     });
 </script>

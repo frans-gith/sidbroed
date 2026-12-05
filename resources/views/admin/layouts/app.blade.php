@@ -540,6 +540,14 @@
             {{-- INFORMASI SEKOLAH --}}
             <div class="menu-label">Informasi Sekolah</div>
 
+            @if(Route::has('admin.school-events.index'))
+                <a href="{{ route('admin.school-events.index') }}"
+                   class="menu-link {{ request()->routeIs('admin.school-events.*') ? 'active' : '' }}">
+                    <i class="fas fa-calendar-alt"></i>
+                    <span>Agenda Sekolah</span>
+                </a>
+            @endif
+
             @if(Route::has('admin.announcements.index'))
                 <a href="{{ route('admin.announcements.index') }}"
                    class="menu-link {{ request()->routeIs('admin.announcements.*') ? 'active' : '' }}">
@@ -547,6 +555,14 @@
                     <span>Pengumuman</span>
                 </a>
             @endif
+
+            @if(Route::has('admin.academic-calendar.index'))
+    <a href="{{ route('admin.academic-calendar.index') }}"
+       class="menu-link {{ request()->routeIs('admin.academic-calendar.*') ? 'active' : '' }}">
+        <i class="fas fa-calendar-check"></i>
+        <span>Kalender Akademik</span>
+    </a>
+@endif
 
             {{-- PENGAWASAN --}}
             <div class="menu-label">Pengawasan Sistem</div>

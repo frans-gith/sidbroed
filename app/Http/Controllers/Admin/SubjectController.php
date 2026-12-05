@@ -11,71 +11,149 @@ use App\Models\Teacher;
 use App\Models\TeacherSubject;
 use App\Support\ActivityLogger;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class SubjectController extends Controller
 {
-    /**
-     * Daftar mata pelajaran.
-     */
     public function index(Request $request)
     {
-        $query = Subject::withCount('teacherSubjects');
+        $subjects = Subject::query()
+            ->with([
+                'teacherSubjects.teacher.user',
+                'teacherSubjects.classRoom',
+                'teacherSubjects.academicYear',
+                'teacherSubjects.semester',
+            ])
+            ->withCount('teacherSubjects')
+            ->when($request->filled('search'), function ($query) use ($request) {
+                $search = $request->search;
 
-        if ($request->filled('search')) {
-            $search = trim($request->search);
-            $query->where(function ($q) use ($search) {
-                $q->where('code', 'like', "%{$search}%")
-                    ->orWhere('name', 'like', "%{$search}%");
-            });
-        }
+                $query->where(function ($q) use ($search) {
+                    $q->where('code', 'like', "%{$search}%")
+                        ->orWhere('name', 'like', "%{$search}%");
+                });
+            })
+            ->when($request->filled('status'), function ($query) use ($request) {
+                if ($request->status === 'active') {
+                    $query->where('is_active', true);
+                } elseif ($request->status === 'inactive') {
+                    $query->where('is_active', false);
+                }
+            })
+            ->orderBy('name')
+            ->paginate(15)
+            ->withQueryString();
 
-        if ($request->filled('status')) {
-            $query->where('is_active', $request->status === 'active');
-        }
+        $totalSubjects = Subject::count();
+        $activeSubjects = Subject::where('is_active', true)->count();
+        $totalAssignments = TeacherSubject::count();
 
-        $subjects = $query->orderBy('name')->paginate(15)->withQueryString();
-
-        return view('admin.subjects.index', compact('subjects'));
+        return view('admin.subjects.index', compact(
+            'subjects',
+            'totalSubjects',
+            'activeSubjects',
+            'totalAssignments'
+        ));
     }
 
-    /**
-     * Form tambah mata pelajaran.
-     */
     public function create()
     {
-        return view('admin.subjects.create');
+        $teachers = Teacher::with('user')
+            ->get()
+            ->sortBy(fn ($teacher) => $teacher->user->name ?? '')
+            ->values();
+
+        $classes = ClassRoom::orderBy('grade_level')
+            ->orderBy('name')
+            ->get();
+
+        $academicYears = AcademicYear::orderByDesc('id')->get();
+        $semesters = Semester::with('academicYear')->orderBy('id')->get();
+
+        return view('admin.subjects.create', compact(
+            'teachers',
+            'classes',
+            'academicYears',
+            'semesters'
+        ));
     }
 
-    /**
-     * 5.4.a Menambah mata pelajaran.
-     */
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'code' => ['required', 'string', 'max:30', 'unique:subjects,code'],
-            'name' => ['required', 'string', 'max:100', 'unique:subjects,name'],
-            'description' => ['nullable', 'string', 'max:2000'],
+            'code' => [
+                'required',
+                'string',
+                'max:30',
+                'unique:subjects,code',
+            ],
+            'name' => [
+                'required',
+                'string',
+                'max:150',
+                'unique:subjects,name',
+            ],
+            'description' => ['nullable', 'string'],
             'is_active' => ['nullable', 'boolean'],
+
+            'teacher_id' => ['nullable', 'required_with:class_room_id,academic_year_id', 'exists:teachers,id'],
+            'class_room_id' => ['nullable', 'required_with:teacher_id,academic_year_id', 'exists:class_rooms,id'],
+            'academic_year_id' => ['nullable', 'required_with:teacher_id,class_room_id', 'exists:academic_years,id'],
+            'semester_id' => ['nullable', 'exists:semesters,id'],
+        ], [
+            'code.required' => 'Kode mata pelajaran wajib diisi.',
+            'code.unique' => 'Kode mata pelajaran sudah digunakan.',
+            'name.required' => 'Nama mata pelajaran wajib diisi.',
+            'name.unique' => 'Nama mata pelajaran sudah digunakan.',
+            'teacher_id.required_with' => 'Guru pengampu wajib dipilih jika penugasan kelas diisi.',
+            'class_room_id.required_with' => 'Kelas wajib dipilih jika guru pengampu diisi.',
+            'academic_year_id.required_with' => 'Tahun akademik wajib dipilih jika guru pengampu diisi.',
         ]);
 
-        $subject = Subject::create([
-            'code' => strtoupper(trim($validated['code'])),
-            'name' => trim($validated['name']),
-            'description' => $validated['description'] ?? null,
-            'is_active' => $request->boolean('is_active', true),
-        ]);
+        if (!empty($validated['semester_id']) && !empty($validated['academic_year_id'])) {
+            $semesterExists = Semester::where('id', $validated['semester_id'])
+                ->where('academic_year_id', $validated['academic_year_id'])
+                ->exists();
 
-        ActivityLogger::log('create_subject', "Menambah mata pelajaran {$subject->name} ({$subject->code})", $subject, $request);
+            if (!$semesterExists) {
+                return back()->withInput()->withErrors([
+                    'semester_id' => 'Semester tidak sesuai dengan tahun akademik yang dipilih.',
+                ]);
+            }
+        }
+
+        $subject = DB::transaction(function () use ($validated) {
+            $subject = Subject::create([
+                'code' => $validated['code'],
+                'name' => $validated['name'],
+                'description' => $validated['description'] ?? null,
+                'is_active' => $validated['is_active'] ?? true,
+            ]);
+
+            if (!empty($validated['teacher_id'])) {
+                TeacherSubject::create([
+                    'teacher_id' => $validated['teacher_id'],
+                    'subject_id' => $subject->id,
+                    'class_room_id' => $validated['class_room_id'],
+                    'academic_year_id' => $validated['academic_year_id'],
+                    'semester_id' => $validated['semester_id'] ?? null,
+                ]);
+            }
+
+            ActivityLogger::log(
+                'Membuat mata pelajaran',
+                'Menambahkan mata pelajaran ' . $subject->name
+            );
+
+            return $subject;
+        });
 
         return redirect()
             ->route('admin.subjects.show', $subject)
             ->with('success', 'Mata pelajaran berhasil ditambahkan.');
     }
 
-    /**
-     * Detail mata pelajaran & penugasan guru pengampu.
-     */
     public function show(Subject $subject)
     {
         $subject->load([
@@ -86,12 +164,13 @@ class SubjectController extends Controller
         ]);
 
         $teachers = Teacher::with('user')
-            ->whereHas('user', fn ($q) => $q->where('is_active', true))
-            ->orderBy('id')
-            ->get();
-        $classes = ClassRoom::where('is_active', true)->orderBy('grade_level')->orderBy('name')->get();
-        $academicYears = AcademicYear::orderByDesc('is_active')->orderByDesc('name')->get();
-        $semesters = Semester::with('academicYear')->orderByDesc('is_active')->orderBy('semester_number')->get();
+            ->get()
+            ->sortBy(fn ($teacher) => $teacher->user->name ?? '')
+            ->values();
+
+        $classes = ClassRoom::orderBy('grade_level')->orderBy('name')->get();
+        $academicYears = AcademicYear::orderByDesc('id')->get();
+        $semesters = Semester::with('academicYear')->orderBy('id')->get();
 
         return view('admin.subjects.show', compact(
             'subject',
@@ -102,113 +181,261 @@ class SubjectController extends Controller
         ));
     }
 
-    /**
-     * Form ubah mata pelajaran.
-     */
     public function edit(Subject $subject)
     {
-        return view('admin.subjects.edit', compact('subject'));
+        $subject->load([
+            'teacherSubjects.teacher.user',
+            'teacherSubjects.classRoom',
+            'teacherSubjects.academicYear',
+            'teacherSubjects.semester',
+        ]);
+
+        // Ambil seluruh guru. Tidak menggunakan filter is_active.
+        $teachers = Teacher::with('user')
+            ->get()
+            ->sortBy(fn ($teacher) => $teacher->user->name ?? '')
+            ->values();
+
+        $classes = ClassRoom::orderBy('grade_level')
+            ->orderBy('name')
+            ->get();
+
+        $academicYears = AcademicYear::orderByDesc('id')->get();
+
+        $semesters = Semester::with('academicYear')
+            ->orderBy('id')
+            ->get();
+
+        // Gunakan tahun akademik aktif; jika tidak ditemukan, gunakan data terbaru.
+        $activeAcademicYear = AcademicYear::where('is_active', true)->first()
+            ?? AcademicYear::orderByDesc('id')->first();
+
+        $selectedTeacherIds = [];
+
+        if ($activeAcademicYear) {
+            $selectedTeacherIds = $subject->teacherSubjects()
+                ->where('academic_year_id', $activeAcademicYear->id)
+                ->whereNull('semester_id')
+                ->pluck('teacher_id')
+                ->unique()
+                ->values()
+                ->toArray();
+        }
+
+        return view('admin.subjects.edit', compact(
+            'subject',
+            'teachers',
+            'classes',
+            'academicYears',
+            'semesters',
+            'activeAcademicYear',
+            'selectedTeacherIds'
+        ));
     }
 
-    /**
-     * 5.4.b Mengubah mata pelajaran.
-     */
     public function update(Request $request, Subject $subject)
     {
         $validated = $request->validate([
-            'code' => ['required', 'string', 'max:30', Rule::unique('subjects', 'code')->ignore($subject->id)],
-            'name' => ['required', 'string', 'max:100', Rule::unique('subjects', 'name')->ignore($subject->id)],
-            'description' => ['nullable', 'string', 'max:2000'],
+            'code' => [
+                'required',
+                'string',
+                'max:30',
+                Rule::unique('subjects', 'code')->ignore($subject->id),
+            ],
+            'name' => [
+                'required',
+                'string',
+                'max:150',
+                Rule::unique('subjects', 'name')->ignore($subject->id),
+            ],
+            'description' => ['nullable', 'string'],
             'is_active' => ['nullable', 'boolean'],
+            'teacher_ids' => ['nullable', 'array'],
+            'teacher_ids.*' => ['required', 'integer', 'distinct', 'exists:teachers,id'],
+        ], [
+            'code.required' => 'Kode mata pelajaran wajib diisi.',
+            'code.unique' => 'Kode mata pelajaran sudah digunakan.',
+            'name.required' => 'Nama mata pelajaran wajib diisi.',
+            'name.unique' => 'Nama mata pelajaran sudah digunakan.',
+            'teacher_ids.*.exists' => 'Salah satu guru yang dipilih tidak ditemukan.',
         ]);
 
-        $subject->update([
-            'code' => strtoupper(trim($validated['code'])),
-            'name' => trim($validated['name']),
-            'description' => $validated['description'] ?? null,
-            'is_active' => $request->boolean('is_active'),
-        ]);
+        $activeAcademicYear = AcademicYear::where('is_active', true)->first()
+            ?? AcademicYear::orderByDesc('id')->first();
 
-        ActivityLogger::log('update_subject', "Memperbarui mata pelajaran {$subject->name}", $subject, $request);
+        if (!$activeAcademicYear) {
+            return back()
+                ->withInput()
+                ->with('error', 'Tahun akademik belum tersedia. Tambahkan tahun akademik terlebih dahulu.');
+        }
+
+        $classIds = ClassRoom::pluck('id')->toArray();
+
+        $teacherIds = collect($validated['teacher_ids'] ?? [])
+            ->map(fn ($id) => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
+
+        if (!empty($teacherIds) && empty($classIds)) {
+            return back()
+                ->withInput()
+                ->with('error', 'Belum ada data kelas untuk penugasan guru pengampu.');
+        }
+
+        DB::transaction(function () use (
+            $validated,
+            $subject,
+            $activeAcademicYear,
+            $classIds,
+            $teacherIds
+        ) {
+            $subject->update([
+                'code' => $validated['code'],
+                'name' => $validated['name'],
+                'description' => $validated['description'] ?? null,
+                'is_active' => $validated['is_active'] ?? false,
+            ]);
+
+            // Hanya mengelola penugasan umum (semester_id NULL)
+            // pada tahun akademik aktif. Riwayat tahun sebelumnya
+            // dan penugasan semester khusus tidak dihapus.
+            $currentAssignments = TeacherSubject::where('subject_id', $subject->id)
+                ->where('academic_year_id', $activeAcademicYear->id)
+                ->whereNull('semester_id');
+
+            if (empty($teacherIds)) {
+                $currentAssignments->delete();
+            } else {
+                $currentAssignments
+                    ->whereNotIn('teacher_id', $teacherIds)
+                    ->delete();
+
+                // Satu guru ditugaskan ke setiap kelas yang tersedia.
+                foreach ($teacherIds as $teacherId) {
+                    foreach ($classIds as $classId) {
+                        TeacherSubject::firstOrCreate(
+                            [
+                                'subject_id' => $subject->id,
+                                'teacher_id' => $teacherId,
+                                'class_room_id' => $classId,
+                                'academic_year_id' => $activeAcademicYear->id,
+                                'semester_id' => null,
+                            ]
+                        );
+                    }
+                }
+            }
+
+            ActivityLogger::log(
+                'Memperbarui mata pelajaran',
+                'Memperbarui mata pelajaran ' . $subject->name .
+                ' dan daftar guru pengampu.'
+            );
+        });
 
         return redirect()
-            ->route('admin.subjects.show', $subject)
-            ->with('success', 'Data mata pelajaran berhasil diperbarui.');
+            ->route('admin.subjects.edit', $subject)
+            ->with('success', 'Mata pelajaran dan guru pengampu berhasil diperbarui.');
     }
 
-    /**
-     * 5.4.d Mengatur status mata pelajaran.
-     */
-    public function toggleStatus(Request $request, Subject $subject)
+    public function toggleStatus(Subject $subject)
     {
-        $subject->update(['is_active' => !$subject->is_active]);
+        $subject->update([
+            'is_active' => !$subject->is_active,
+        ]);
 
-        $statusText = $subject->is_active ? 'diaktifkan' : 'dinonaktifkan';
-        ActivityLogger::log('toggle_subject_status', "Mata pelajaran {$subject->name} {$statusText}", $subject, $request);
+        ActivityLogger::log(
+            'Mengubah status mata pelajaran',
+            'Status mata pelajaran ' . $subject->name . ' diubah.'
+        );
 
-        return back()->with('success', "Mata pelajaran {$subject->name} berhasil {$statusText}.");
+        return back()->with('success', 'Status mata pelajaran berhasil diperbarui.');
     }
 
-    /**
-     * 5.4.c Menentukan guru pengampu mata pelajaran.
-     */
     public function assignTeacher(Request $request, Subject $subject)
     {
         $validated = $request->validate([
-            'teacher_id' => ['required', 'integer', 'exists:teachers,id'],
-            'class_room_id' => ['required', 'integer', 'exists:class_rooms,id'],
-            'academic_year_id' => ['required', 'integer', 'exists:academic_years,id'],
-            'semester_id' => ['nullable', 'integer', 'exists:semesters,id'],
+            'teacher_id' => ['required', 'exists:teachers,id'],
+            'class_room_id' => ['required', 'exists:class_rooms,id'],
+            'academic_year_id' => ['required', 'exists:academic_years,id'],
+            'semester_id' => ['nullable', 'exists:semesters,id'],
         ]);
 
-        $exists = TeacherSubject::where('teacher_id', $validated['teacher_id'])
-            ->where('subject_id', $subject->id)
+        if (!empty($validated['semester_id'])) {
+            $semesterExists = Semester::where('id', $validated['semester_id'])
+                ->where('academic_year_id', $validated['academic_year_id'])
+                ->exists();
+
+            if (!$semesterExists) {
+                return back()->withInput()->withErrors([
+                    'semester_id' => 'Semester tidak sesuai dengan tahun akademik.',
+                ]);
+            }
+        }
+
+        $duplicate = TeacherSubject::where('subject_id', $subject->id)
+            ->where('teacher_id', $validated['teacher_id'])
             ->where('class_room_id', $validated['class_room_id'])
             ->where('academic_year_id', $validated['academic_year_id'])
             ->where('semester_id', $validated['semester_id'] ?? null)
             ->exists();
 
-        if ($exists) {
-            return back()->with('error', 'Penugasan guru pengampu tersebut sudah terdaftar.');
+        if ($duplicate) {
+            return back()->with('error', 'Guru tersebut sudah terdaftar sebagai pengampu untuk kelas dan periode ini.');
         }
 
-        $assignment = TeacherSubject::create([
-            'teacher_id' => (int) $validated['teacher_id'],
+        TeacherSubject::create([
             'subject_id' => $subject->id,
-            'class_room_id' => (int) $validated['class_room_id'],
-            'academic_year_id' => (int) $validated['academic_year_id'],
+            'teacher_id' => $validated['teacher_id'],
+            'class_room_id' => $validated['class_room_id'],
+            'academic_year_id' => $validated['academic_year_id'],
             'semester_id' => $validated['semester_id'] ?? null,
         ]);
 
-        ActivityLogger::log('assign_subject_teacher', "Menetapkan guru pengampu pada mata pelajaran {$subject->name}", $assignment, $request);
+        ActivityLogger::log(
+            'Menambahkan guru pengampu',
+            'Menambahkan guru pengampu untuk mata pelajaran ' . $subject->name
+        );
 
-        return back()->with('success', 'Guru pengampu berhasil ditetapkan.');
+        return back()->with('success', 'Guru pengampu berhasil ditambahkan.');
     }
 
-    /**
-     * Menghapus penugasan guru pengampu.
-     */
-    public function removeTeacher(Request $request, Subject $subject, TeacherSubject $assignment)
+    public function removeTeacher(Subject $subject, TeacherSubject $assignment)
     {
-        abort_if((int) $assignment->subject_id !== (int) $subject->id, 404);
+        if ((int) $assignment->subject_id !== (int) $subject->id) {
+            abort(404);
+        }
 
-        ActivityLogger::log('remove_subject_teacher', "Menghapus penugasan guru pengampu dari {$subject->name}", $assignment, $request);
         $assignment->delete();
 
-        return back()->with('success', 'Penugasan guru pengampu berhasil dihapus.');
+        ActivityLogger::log(
+            'Menghapus guru pengampu',
+            'Menghapus guru pengampu dari mata pelajaran ' . $subject->name
+        );
+
+        return back()->with('success', 'Guru pengampu berhasil dihapus.');
     }
 
-    /**
-     * Menghapus mata pelajaran.
-     */
-    public function destroy(Request $request, Subject $subject)
+    public function destroy(Subject $subject)
     {
+        if ($subject->teacherSubjects()->exists()) {
+            return back()->with(
+                'error',
+                'Mata pelajaran tidak dapat dihapus karena masih memiliki guru pengampu.'
+            );
+        }
+
         $name = $subject->name;
-        ActivityLogger::log('delete_subject', "Menghapus mata pelajaran {$name}", $subject, $request);
         $subject->delete();
+
+        ActivityLogger::log(
+            'Menghapus mata pelajaran',
+            'Menghapus mata pelajaran ' . $name
+        );
 
         return redirect()
             ->route('admin.subjects.index')
-            ->with('success', "Mata pelajaran {$name} berhasil dihapus.");
+            ->with('success', 'Mata pelajaran berhasil dihapus.');
     }
 }

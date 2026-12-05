@@ -275,6 +275,7 @@
         min-width: 190px;
     }
 
+    /* FOTO PROFIL SISWA */
     .student-avatar {
         width: 37px;
         height: 37px;
@@ -282,11 +283,27 @@
         display: flex;
         align-items: center;
         justify-content: center;
+        overflow: hidden;
         background: #edf2f8;
         color: var(--navy);
         font-size: 13px;
         font-weight: 750;
         flex-shrink: 0;
+    }
+
+    .student-avatar img {
+        width: 100%;
+        height: 100%;
+        display: block;
+        object-fit: cover;
+    }
+
+    .student-avatar span {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 100%;
     }
 
     .student-name {
@@ -680,8 +697,22 @@
                     @forelse($students as $index => $student)
 
                         @php
-                            $isActive = (bool) optional($student->user)->is_active;
-                            $studentName = optional($student->user)->name ?? 'Tanpa Nama';
+                            $user = $student->user;
+
+                            $isActive = (bool) ($user?->is_active ?? false);
+                            $studentName = $user?->name ?? 'Tanpa Nama';
+
+                            // Mengambil foto profil dari tabel users
+                            $profilePhoto = $user?->profile_photo_path
+                                ? \Illuminate\Support\Facades\Storage::disk('public')->url($user->profile_photo_path)
+                                : null;
+
+                            // Membuat inisial jika foto tidak tersedia
+                            $initials = collect(explode(' ', trim($studentName)))
+                                ->filter()
+                                ->take(2)
+                                ->map(fn ($word) => strtoupper(substr($word, 0, 1)))
+                                ->implode('');
                         @endphp
 
                         <tr>
@@ -691,8 +722,25 @@
 
                             <td>
                                 <div class="student-profile">
+
+                                    {{-- FOTO PROFIL --}}
                                     <div class="student-avatar">
-                                        {{ strtoupper(substr($studentName, 0, 1)) }}
+                                        @if($profilePhoto)
+                                            <img
+                                                src="{{ $profilePhoto }}"
+                                                alt="Foto {{ $studentName }}"
+                                                loading="lazy"
+                                                onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+                                            >
+
+                                            <span style="display:none;">
+                                                {{ $initials ?: 'SW' }}
+                                            </span>
+                                        @else
+                                            <span>
+                                                {{ $initials ?: 'SW' }}
+                                            </span>
+                                        @endif
                                     </div>
 
                                     <div>
@@ -700,7 +748,7 @@
                                             {{ $studentName }}
                                         </div>
                                         <div class="student-email">
-                                            {{ optional($student->user)->email ?? '-' }}
+                                            {{ $user?->email ?? '-' }}
                                         </div>
                                     </div>
                                 </div>

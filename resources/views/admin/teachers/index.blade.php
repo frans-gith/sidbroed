@@ -8,8 +8,6 @@
 <style>
     /* =========================================
        SI-BROED - HALAMAN DATA GURU
-       CSS dibuat khusus agar tidak bentrok
-       dengan CSS global maupun konfigurasi Tailwind.
     ========================================= */
 
     .teacher-page {
@@ -30,6 +28,7 @@
         text-decoration: none;
     }
 
+    /* HEADER */
     .teacher-page .tp-header {
         display: flex;
         justify-content: space-between;
@@ -118,7 +117,7 @@
         border: 1px solid #f2cccc;
     }
 
-    /* STATISTIC */
+    /* STATISTIK */
     .teacher-page .tp-stats {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -347,7 +346,7 @@
         font-weight: 600;
     }
 
-    /* PROFILE */
+    /* FOTO PROFIL */
     .teacher-page .tp-profile {
         display: flex;
         align-items: center;
@@ -363,6 +362,30 @@
         height: 39px;
         min-width: 39px;
         border-radius: 11px;
+        color: #f5d58f;
+        background: #173453;
+        font-size: 14px;
+        font-weight: 800;
+        text-transform: uppercase;
+        position: relative;
+        overflow: hidden;
+        flex-shrink: 0;
+    }
+
+    .teacher-page .tp-avatar img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        border-radius: inherit;
+    }
+
+    .teacher-page .tp-avatar-fallback {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        height: 100%;
         color: #f5d58f;
         background: #173453;
         font-size: 14px;
@@ -742,7 +765,17 @@
                                 ? (bool) $user->is_active
                                 : false;
 
+                            /*
+                             * Foto profil diambil dari:
+                             * users.profile_photo_path
+                             * File disimpan pada storage/app/public.
+                             */
+                            $profilePhoto = !empty($user?->profile_photo_path)
+                                ? \Illuminate\Support\Facades\Storage::disk('public')->url($user->profile_photo_path)
+                                : null;
+
                             $initial = mb_substr(trim($teacherName), 0, 1);
+                            $initial = $initial !== '' ? $initial : 'G';
                         @endphp
 
                         <tr>
@@ -755,20 +788,44 @@
                                 @endif
                             </td>
 
+                            {{-- IDENTITAS DAN FOTO GURU --}}
                             <td>
                                 <div class="tp-profile">
+
                                     <div class="tp-avatar">
-                                        {{ $initial }}
+
+                                        @if($profilePhoto)
+                                            <img
+                                                src="{{ $profilePhoto }}"
+                                                alt="Foto {{ $teacherName }}"
+                                                loading="lazy"
+                                                onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';"
+                                            >
+
+                                            <span
+                                                class="tp-avatar-fallback"
+                                                style="display:none;"
+                                            >
+                                                {{ $initial }}
+                                            </span>
+                                        @else
+                                            <span class="tp-avatar-fallback">
+                                                {{ $initial }}
+                                            </span>
+                                        @endif
+
                                     </div>
 
                                     <div>
                                         <div class="tp-name">
                                             {{ $teacherName }}
                                         </div>
+
                                         <div class="tp-role">
                                             Tenaga Pendidik
                                         </div>
                                     </div>
+
                                 </div>
                             </td>
 
@@ -797,15 +854,19 @@
                             <td>
                                 <div class="tp-actions">
 
-                                    <a href="{{ route('admin.teachers.show', $teacher->id) }}"
-                                       class="tp-action tp-action-detail"
-                                       title="Lihat detail guru">
+                                    <a
+                                        href="{{ route('admin.teachers.show', $teacher->id) }}"
+                                        class="tp-action tp-action-detail"
+                                        title="Lihat detail guru"
+                                    >
                                         Detail
                                     </a>
 
-                                    <a href="{{ route('admin.teachers.edit', $teacher->id) }}"
-                                       class="tp-action tp-action-edit"
-                                       title="Edit data guru">
+                                    <a
+                                        href="{{ route('admin.teachers.edit', $teacher->id) }}"
+                                        class="tp-action tp-action-edit"
+                                        title="Edit data guru"
+                                    >
                                         Edit
                                     </a>
 
@@ -817,7 +878,7 @@
                     @empty
 
                         <tr>
-                            <td colspan="7" class="tp-empty">
+                            <td colspan="6" class="tp-empty">
 
                                 <div class="tp-empty-icon">♟</div>
 
@@ -835,8 +896,10 @@
 
                                 @if(!request()->filled('search'))
                                     <div style="margin-top:18px;">
-                                        <a href="{{ route('admin.teachers.create') }}"
-                                           class="tp-primary-btn">
+                                        <a
+                                            href="{{ route('admin.teachers.create') }}"
+                                            class="tp-primary-btn"
+                                        >
                                             <span class="tp-plus">+</span>
                                             Tambah Guru
                                         </a>

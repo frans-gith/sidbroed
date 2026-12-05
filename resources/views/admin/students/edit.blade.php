@@ -33,7 +33,17 @@
     .btn-cancel { background:#fff; border:1px solid #e2e8ef; color:#64748b; border-radius:8px; padding:10px 16px; text-decoration:none; font-size:12px; font-weight:650; }
     .info-note { background:#f4f7fb; border:1px solid #e6edf5; border-radius:8px; padding:12px 14px; color:#65758a; font-size:11px; line-height:1.6; margin-bottom:18px; }
     .status-option { display:flex; align-items:center; gap:9px; font-size:12px; font-weight:700; color:#40536b; }
-    @media(max-width:650px) { .form-grid { grid-template-columns:1fr; } .form-group.full { grid-column:auto; } .form-card-body { padding:16px; } .form-heading h2 { font-size:20px; } }
+    .status-option input { width:16px; height:16px; accent-color:#14243a; }
+    .alert-validation { background:#fff1f1; border:1px solid #ffd1d1; color:#b42323; border-radius:9px; padding:14px 18px; margin-bottom:18px; font-size:12px; }
+    .alert-validation ul { padding-left:20px; margin:8px 0 0; }
+    .alert-validation li { margin-bottom:4px; }
+
+    @media(max-width:650px) {
+        .form-grid { grid-template-columns:1fr; }
+        .form-group.full { grid-column:auto; }
+        .form-card-body { padding:16px; }
+        .form-heading h2 { font-size:20px; }
+    }
 </style>
 
 <div class="student-form-page">
@@ -43,6 +53,7 @@
             <h2>Edit Data Siswa</h2>
             <p>Perbarui identitas, informasi akademik, dan akun siswa.</p>
         </div>
+
         <a href="{{ route('admin.students.show', $student) }}" class="back-link">
             <i class="fas fa-arrow-left"></i> Kembali ke Detail
         </a>
@@ -53,12 +64,22 @@
         Username login siswa mengikuti NIPD. Jika password tidak ingin diubah, biarkan kolom password kosong.
     </div>
 
+    {{-- PESAN VALIDASI --}}
     @if($errors->any())
-        <div class="alert alert-danger">
-            <strong>Periksa kembali data yang dimasukkan:</strong>
-            <ul class="mb-0 mt-2">
-                @foreach($errors->all() as $error)
-                    <li>{{ $error }}</li>
+        <div class="alert-validation">
+            <strong>
+                <i class="fas fa-exclamation-circle me-1"></i>
+                Periksa kembali data yang dimasukkan:
+            </strong>
+
+            <ul>
+                @foreach($errors->messages() as $field => $messages)
+                    @foreach($messages as $message)
+                        <li>
+                            <strong>{{ ucfirst(str_replace('_', ' ', $field)) }}:</strong>
+                            {{ $message }}
+                        </li>
+                    @endforeach
                 @endforeach
             </ul>
         </div>
@@ -68,6 +89,7 @@
         @csrf
         @method('PUT')
 
+        {{-- IDENTITAS SISWA --}}
         <div class="form-card">
             <div class="form-card-header">
                 <h3><i class="fas fa-user-graduate me-2"></i> Identitas Siswa</h3>
@@ -79,34 +101,56 @@
 
                     <div class="form-group">
                         <label>Nama Lengkap <span class="required">*</span></label>
-                        <input type="text" name="name" class="form-control" value="{{ old('name', optional($student->user)->name) }}" required>
-                        @error('name') <div class="field-error">{{ $message }}</div> @enderror
+                        <input
+                            type="text"
+                            name="name"
+                            class="form-control"
+                            value="{{ old('name', optional($student->user)->name) }}"
+                            required
+                        >
+                        @error('name')
+                            <div class="field-error">{{ $message }}</div>
+                        @enderror
                     </div>
 
                     <div class="form-group">
                         <label>Email</label>
-                        <input type="email" name="email" class="form-control" value="{{ old('email', optional($student->user)->email) }}">
-                        @error('email') <div class="field-error">{{ $message }}</div> @enderror
+                        <input
+                            type="email"
+                            name="email"
+                            class="form-control"
+                            value="{{ old('email', optional($student->user)->email) }}"
+                        >
+                        @error('email')
+                            <div class="field-error">{{ $message }}</div>
+                        @enderror
                     </div>
 
                     <div class="form-group">
                         <label>NIPD <span class="required">*</span></label>
-                        <input type="text" name="nipd" class="form-control" value="{{ old('nipd', $student->nipd) }}" required>
+                        <input
+                            type="text"
+                            id="nipd"
+                            name="nipd"
+                            class="form-control"
+                            value="{{ old('nipd', $student->nipd) }}"
+                            required
+                        >
                         <span class="form-hint">NIPD digunakan sebagai username login.</span>
-                        @error('nipd') <div class="field-error">{{ $message }}</div> @enderror
+                        @error('nipd')
+                            <div class="field-error">{{ $message }}</div>
+                        @enderror
                     </div>
 
-                    <div class="form-group">
-                        <label>NIS</label>
-                        <input type="text" name="nis" class="form-control" value="{{ old('nis', $student->nis) }}">
-                        @error('nis') <div class="field-error">{{ $message }}</div> @enderror
-                    </div>
+                    {{-- USERNAME WAJIB DIKIRIM KE CONTROLLER --}}
+                    <input
+                        type="hidden"
+                        id="username"
+                        name="username"
+                        value="{{ old('username', old('nipd', $student->nipd)) }}"
+                    >
 
-                    <div class="form-group">
-                        <label>NISN</label>
-                        <input type="text" name="nisn" class="form-control" value="{{ old('nisn', $student->nisn) }}">
-                        @error('nisn') <div class="field-error">{{ $message }}</div> @enderror
-                    </div>
+                   
 
                     <div class="form-group">
                         <label>Jenis Kelamin</label>
@@ -115,37 +159,63 @@
                             <option value="L" {{ old('gender', $student->gender) == 'L' ? 'selected' : '' }}>Laki-laki</option>
                             <option value="P" {{ old('gender', $student->gender) == 'P' ? 'selected' : '' }}>Perempuan</option>
                         </select>
-                        @error('gender') <div class="field-error">{{ $message }}</div> @enderror
+                        @error('gender')
+                            <div class="field-error">{{ $message }}</div>
+                        @enderror
                     </div>
 
                     <div class="form-group">
                         <label>Tempat Lahir</label>
-                        <input type="text" name="birth_place" class="form-control" value="{{ old('birth_place', $student->birth_place) }}">
-                        @error('birth_place') <div class="field-error">{{ $message }}</div> @enderror
+                        <input
+                            type="text"
+                            name="birth_place"
+                            class="form-control"
+                            value="{{ old('birth_place', $student->birth_place) }}"
+                        >
+                        @error('birth_place')
+                            <div class="field-error">{{ $message }}</div>
+                        @enderror
                     </div>
 
                     <div class="form-group">
                         <label>Tanggal Lahir</label>
-                        <input type="date" name="birth_date" class="form-control" value="{{ old('birth_date', $student->birth_date ? \Illuminate\Support\Carbon::parse($student->birth_date)->format('Y-m-d') : '') }}">
-                        @error('birth_date') <div class="field-error">{{ $message }}</div> @enderror
+                        <input
+                            type="date"
+                            name="birth_date"
+                            class="form-control"
+                            value="{{ old('birth_date', $student->birth_date ? \Illuminate\Support\Carbon::parse($student->birth_date)->format('Y-m-d') : '') }}"
+                        >
+                        @error('birth_date')
+                            <div class="field-error">{{ $message }}</div>
+                        @enderror
                     </div>
 
                     <div class="form-group">
                         <label>Nomor Telepon Siswa</label>
-                        <input type="text" name="phone" class="form-control" value="{{ old('phone', $student->phone) }}">
-                        @error('phone') <div class="field-error">{{ $message }}</div> @enderror
+                        <input
+                            type="text"
+                            name="phone"
+                            class="form-control"
+                            value="{{ old('phone', $student->phone) }}"
+                        >
+                        @error('phone')
+                            <div class="field-error">{{ $message }}</div>
+                        @enderror
                     </div>
 
                     <div class="form-group full">
                         <label>Alamat</label>
                         <textarea name="address" class="form-control" rows="3">{{ old('address', $student->address) }}</textarea>
-                        @error('address') <div class="field-error">{{ $message }}</div> @enderror
+                        @error('address')
+                            <div class="field-error">{{ $message }}</div>
+                        @enderror
                     </div>
 
                 </div>
             </div>
         </div>
 
+        {{-- DATA AKADEMIK --}}
         <div class="form-card">
             <div class="form-card-header">
                 <h3><i class="fas fa-school me-2"></i> Data Akademik</h3>
@@ -159,33 +229,46 @@
                         <label>Kelas <span class="required">*</span></label>
                         <select name="class_room_id" class="form-control" required>
                             <option value="">Pilih kelas</option>
+
                             @foreach($classes as $class)
-                                <option value="{{ $class->id }}" {{ old('class_room_id', $student->class_room_id) == $class->id ? 'selected' : '' }}>
+                                <option
+                                    value="{{ $class->id }}"
+                                    {{ old('class_room_id', $student->class_room_id) == $class->id ? 'selected' : '' }}
+                                >
                                     {{ $class->name }}
                                 </option>
                             @endforeach
                         </select>
-                        @error('class_room_id') <div class="field-error">{{ $message }}</div> @enderror
+                        @error('class_room_id')
+                            <div class="field-error">{{ $message }}</div>
+                        @enderror
                     </div>
 
                     <div class="form-group">
                         <label>Tahun Akademik <span class="required">*</span></label>
                         <select name="academic_year_id" class="form-control" required>
                             <option value="">Pilih tahun akademik</option>
+
                             @foreach($academicYears as $year)
-                                <option value="{{ $year->id }}" {{ old('academic_year_id', $student->academic_year_id) == $year->id ? 'selected' : '' }}>
+                                <option
+                                    value="{{ $year->id }}"
+                                    {{ old('academic_year_id', $student->academic_year_id) == $year->id ? 'selected' : '' }}
+                                >
                                     {{ $year->name }}
                                     {{ !empty($year->is_active) ? '(Aktif)' : '' }}
                                 </option>
                             @endforeach
                         </select>
-                        @error('academic_year_id') <div class="field-error">{{ $message }}</div> @enderror
+                        @error('academic_year_id')
+                            <div class="field-error">{{ $message }}</div>
+                        @enderror
                     </div>
 
                 </div>
             </div>
         </div>
 
+        {{-- DATA ORANG TUA / WALI --}}
         <div class="form-card">
             <div class="form-card-header">
                 <h3><i class="fas fa-users me-2"></i> Data Orang Tua / Wali</h3>
@@ -197,20 +280,35 @@
 
                     <div class="form-group">
                         <label>Nama Orang Tua / Wali</label>
-                        <input type="text" name="parent_name" class="form-control" value="{{ old('parent_name', $student->parent_name) }}">
-                        @error('parent_name') <div class="field-error">{{ $message }}</div> @enderror
+                        <input
+                            type="text"
+                            name="parent_name"
+                            class="form-control"
+                            value="{{ old('parent_name', $student->parent_name) }}"
+                        >
+                        @error('parent_name')
+                            <div class="field-error">{{ $message }}</div>
+                        @enderror
                     </div>
 
                     <div class="form-group">
                         <label>Nomor Telepon Orang Tua / Wali</label>
-                        <input type="text" name="parent_phone" class="form-control" value="{{ old('parent_phone', $student->parent_phone) }}">
-                        @error('parent_phone') <div class="field-error">{{ $message }}</div> @enderror
+                        <input
+                            type="text"
+                            name="parent_phone"
+                            class="form-control"
+                            value="{{ old('parent_phone', $student->parent_phone) }}"
+                        >
+                        @error('parent_phone')
+                            <div class="field-error">{{ $message }}</div>
+                        @enderror
                     </div>
 
                 </div>
             </div>
         </div>
 
+        {{-- PENGATURAN AKUN --}}
         <div class="form-card">
             <div class="form-card-header">
                 <h3><i class="fas fa-lock me-2"></i> Pengaturan Akun</h3>
@@ -222,34 +320,64 @@
 
                     <div class="form-group">
                         <label>Password Baru</label>
-                        <input type="password" name="password" class="form-control" autocomplete="new-password">
+                        <input
+                            type="password"
+                            name="password"
+                            class="form-control"
+                            autocomplete="new-password"
+                        >
                         <span class="form-hint">Kosongkan jika tidak ingin mengganti password.</span>
-                        @error('password') <div class="field-error">{{ $message }}</div> @enderror
+                        @error('password')
+                            <div class="field-error">{{ $message }}</div>
+                        @enderror
                     </div>
 
                     <div class="form-group">
                         <label>Konfirmasi Password Baru</label>
-                        <input type="password" name="password_confirmation" class="form-control" autocomplete="new-password">
+                        <input
+                            type="password"
+                            name="password_confirmation"
+                            class="form-control"
+                            autocomplete="new-password"
+                        >
                     </div>
 
                     <div class="form-group full">
                         <label class="status-option">
+
+                            <input
+                                type="hidden"
+                                name="is_active"
+                                value="0"
+                            >
+
                             <input
                                 type="checkbox"
                                 name="is_active"
                                 value="1"
-                                {{ old('is_active', optional($student->user)->is_active) ? 'checked' : '' }}
+                                {{ (string) old('is_active', optional($student->user)->is_active ?? 0) === '1' ? 'checked' : '' }}
                             >
+
                             Akun siswa aktif
                         </label>
-                        <span class="form-hint">Hilangkan centang untuk menonaktifkan akun siswa.</span>
+
+                        <span class="form-hint">
+                            Hilangkan centang untuk menonaktifkan akun siswa.
+                        </span>
+
+                        @error('is_active')
+                            <div class="field-error">{{ $message }}</div>
+                        @enderror
                     </div>
 
                 </div>
             </div>
 
             <div class="form-actions">
-                <a href="{{ route('admin.students.show', $student) }}" class="btn-cancel">Batal</a>
+                <a href="{{ route('admin.students.show', $student) }}" class="btn-cancel">
+                    Batal
+                </a>
+
                 <button type="submit" class="btn-submit">
                     <i class="fas fa-save me-1"></i> Simpan Perubahan
                 </button>
@@ -258,5 +386,19 @@
 
     </form>
 </div>
+
+{{-- SINKRONISASI NIPD DENGAN USERNAME --}}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const nipdInput = document.getElementById('nipd');
+    const usernameInput = document.getElementById('username');
+
+    if (nipdInput && usernameInput) {
+        nipdInput.addEventListener('input', function () {
+            usernameInput.value = this.value;
+        });
+    }
+});
+</script>
 
 @endsection
